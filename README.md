@@ -40,3 +40,7 @@ The addresses in the code are for one exact game version. After an update they h
 ## Credits
 
 The code was written with Claude (Anthropic). Norland is made by Long Jaunt. This project is not made or supported by them and includes no game code.
+
+## License
+
+[MIT](LICENSE)
