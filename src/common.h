@@ -1,5 +1,6 @@
 /* Shared by every Norland mod of this family: file forwarding, game calls, the "Mod" button and its window.
-   Each mod is its own DLL. The first one loaded adds the button and draws the window; every mod adds one row.
+   Each mod is its own DLL. The first one loaded adds the button and draws the window; every mod adds
+   its rows: first a title with a checkbox that turns the mod on or off, then its settings.
    Before including this, define FN(X) (the forwarded functions), SYSTEM_DLL and MOD_FILE.
    Keep Hub and Row unchanged between mods, or raise HUB_NAME's number. */
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64; typedef long long i64;
@@ -52,10 +53,10 @@ static u32 S_open=0x8520138,S_close=0x8407fd8;
 static void mkstr(RV*o,const char*s){((RV*(*)(RV*,const char*))AT(0x5caf700))(o,s);}
 static void mkfun(RV*o,void*f,void*self){((void(*)(RV*,void*,void*))AT(0x5cb0df0))(o,f,self);}
 static void* toinst(RV*o){return ((void*(*)(RV*))AT(0x199410))(o);}
-static void call(RV*obj,void*other,u32 slot,int argc,RV**argv){
+static RV call(RV*obj,void*other,u32 slot,int argc,RV**argv){
  RV m=UNDEF,res=UNDEF;
  ((int(*)(RV*,u32,u32,RV*))AT(0x5cb4040))(obj,ID(slot),0x80000000u,&m);
- ((RV*(*)(void*,void*,RV*,int,RV*,RV**))AT(0x5cafe60))(toinst(obj),other,&res,argc,&m,argv);
+ return *((RV*(*)(void*,void*,RV*,int,RV*,RV**))AT(0x5cafe60))(toinst(obj),other,&res,argc,&m,argv);
 }
 /* the game's own layout pieces */
 #define NUM(x) {{(double)(x)},0,0}
@@ -89,47 +90,87 @@ typedef struct {
 } Row;
 #define MAXROWS 8
 typedef struct {i64 count;Row row[MAXROWS];} Hub;
+/* Added later, in the unused rest of the same memory page (Windows gives whole zeroed pages), so mods made before it still fit.
+   0: a row of an older mod, 1: title of a mod (its text is "On" or "Off", step changes it), 2: setting of the title above */
+typedef struct {Hub h;u8 kind[MAXROWS];int flat;} Hub2;
+#define KIND(i) (((Hub2*)g_hub)->kind[i])
+#define FLAT (((Hub2*)g_hub)->flat)
 #define HUB_NAME "Local\\NorlandModMenu1-"
 static Hub*g_hub;
 static int open_hub(void){ /* named memory that only this game process uses; Windows frees it when the game closes */
  char n[64]=HUB_NAME;u32 p=GetCurrentProcessId(),l=len(n);for(int i=28;i>=0;i-=4)n[l++]="0123456789abcdef"[p>>i&15];n[l]=0;
- void*h=CreateFileMappingA((void*)-1,NULL,4,0,sizeof(Hub),n);if(h)g_hub=MapViewOfFile(h,2,0,0,sizeof(Hub));
+ void*h=CreateFileMappingA((void*)-1,NULL,4,0,sizeof(Hub2),n);if(h)g_hub=MapViewOfFile(h,2,0,0,0);
  return g_hub!=NULL&&g_hub->count<MAXROWS;
 }
 
 /* ---------- window ---------- */
 static int g_open; /* window is showing: prevents stacking a second one */
+static RV g_group[MAXROWS]; /* for each title: the part of the window that holds its settings */
+static int is_on(int i){return g_hub->row[i].text()[1]=='n';}
+static int title_of(int i){while(i>=0&&KIND(i)==2)i--;return i>=0&&KIND(i)==1?i:-1;}
+static int usable(int i){int t=KIND(i)==2?title_of(i):-1;return t<0||is_on(t);} /* settings of a switched off mod are locked */
+static void draw_group(void*self,void*other,int t);
+static void toggle(void*self,void*other,int i){g_hub->row[i].step(1);call(&g_group[i],other,0x8508f88,0,NULL);draw_group(self,other,i);} /* clear, then draw again */
 #define EACH(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7)
 #define CB(i) static RV* cb_text_##i(void*s,void*o,RV*r,int n,RV**a){ret_undef(r);mkstr(r,g_hub->row[i].text());return r;} \
- static RV* cb_prev_##i(void*s,void*o,RV*r,int n,RV**a){g_hub->row[i].step(-1);return ret_undef(r);} \
- static RV* cb_next_##i(void*s,void*o,RV*r,int n,RV**a){g_hub->row[i].step(1);return ret_undef(r);}
+ static RV* cb_prev_##i(void*s,void*o,RV*r,int n,RV**a){if(usable(i))g_hub->row[i].step(-1);return ret_undef(r);} \
+ static RV* cb_next_##i(void*s,void*o,RV*r,int n,RV**a){if(usable(i))g_hub->row[i].step(1);return ret_undef(r);} \
+ static RV* cb_can_##i(void*s,void*o,RV*r,int n,RV**a){return ret_num(r,usable(i),13);} \
+ static RV* cb_on_##i(void*s,void*o,RV*r,int n,RV**a){return ret_num(r,is_on(i),13);} \
+ static RV* cb_flip_##i(void*s,void*o,RV*r,int n,RV**a){toggle(s,o,i);return ret_undef(r);}
 EACH(CB)
-#define ROWCB(i) {cb_text_##i,cb_prev_##i,cb_next_##i},
-static const Script row_cb[MAXROWS][3]={EACH(ROWCB)};
+#define ROWCB(i) {cb_text_##i,cb_prev_##i,cb_next_##i,cb_can_##i,cb_on_##i,cb_flip_##i},
+static const Script row_cb[MAXROWS][6]={EACH(ROWCB)};
 static void close_modal(void*self,void*other){g_open=0;RV w={{0},0,6};w.p=self;call(&w,other,S_close,0,NULL);}
 static RV* cb_save(void*s,void*o,RV*r,int n,RV**a){for(int i=0;i<g_hub->count;i++)g_hub->row[i].save();close_modal(s,o);return ret_undef(r);}
 static RV* cb_cancel(void*s,void*o,RV*r,int n,RV**a){close_modal(s,o);return ret_undef(r);}
 
-/* one line: name on the left, < value > on the right, a gap at both edges */
-static void draw_row(void*self,void*other,RV*stack,int i){
- RV row=UNDEF,label=UNDEF,box=UNDEF,name=UNDEF,none=UNDEF;
- RV*vr[1]={stack};create(self,other,&row,0x8406138,1,vr);
- set_size(self,other,&row,FILL,1,AUTO,1);set_direction(other,&row,0);
- mkstr(&name,g_hub->row[i].label);RV*vl[2]={&row,&name};create(self,other,&label,0x8409588,2,vl);
- set_size(self,other,&label,PX,200,PX,25);set_margin(self,other,&label,30,33,0,0);
- RV style=UNDEF,al=UNDEF,white=UNDEF,h=INT(0),m=INT(1);RV*va[2]={&h,&m};
- create(self,other,&al,0x84455c8,2,va);getvar(&label,0x8405658,&style);setvar(&style,0x8455ce8,&al); /* left, middle */
- getvar(global(0x841b228),0x8427018,&white);setvar(&style,0x8407328,&white);
- RV*vb[1]={&row};create(self,other,&box,0x8406138,1,vb);
- set_size(self,other,&box,PX,240,AUTO,1);set_direction(other,&box,1);
- RV res=UNDEF,text=UNDEF,prev=UNDEF,next=UNDEF,u[5]={UNDEF,UNDEF,UNDEF,UNDEF,UNDEF};
- mkstr(&none,"");mkfun(&text,(void*)row_cb[i][0],self);mkfun(&prev,(void*)row_cb[i][1],self);mkfun(&next,(void*)row_cb[i][2],self);
- RV*v[10]={&box,&none,&prev,&next,&text, /* stack, caption, left, right, text */ &u[0],&u[1],&u[2],&u[3],&u[4]};
- ((Script)AT(0x25be390))(self,other,&res,10,v);
+#define ROW_H 36   /* height of a line */
+#define TITLE_X 72 /* where a title and the names below it begin */
+/* The game's own selector and checkbox leave room around them and for a caption, which is not used here:
+   the first FLAT sizes they ask for become 0 */
+static Script o_px;
+static RV* h_px(void*self,void*other,RV*r,int n,RV**a){if(FLAT<=0||n<1)return o_px(self,other,r,n,a);FLAT--;RV z=NUM(0);RV*v[1]={&z};return o_px(self,other,r,1,v);}
+static void add_stack(void*self,void*other,RV*parent,RV*out,int vertical){RV*v[1]={parent};create(self,other,out,0x8406138,1,v);set_size(self,other,out,FILL,1,AUTO,1);set_direction(other,out,vertical);}
+static void add_label(void*self,void*other,RV*row,const char*s,double left,double w,u32 font){
+ RV label=UNDEF,name=UNDEF,style=UNDEF,al=UNDEF,f=UNDEF,h=INT(0),m=INT(1);
+ mkstr(&name,s);RV*vl[2]={row,&name};create(self,other,&label,0x8409588,2,vl);
+ set_size(self,other,&label,PX,w,PX,ROW_H);set_margin(self,other,&label,left,0,0,0);
+ RV*va[2]={&h,&m};create(self,other,&al,0x84455c8,2,va);getvar(&label,0x8405658,&style);setvar(&style,0x8455ce8,&al); /* left, middle */
+ getvar(global(0x841b228),font,&f);setvar(&style,0x8407328,&f);
 }
+/* one setting: name on the left, < value > on the right, a gap at both edges */
+static void draw_row(void*self,void*other,RV*stack,int i){
+ RV row=UNDEF,box=UNDEF,none=UNDEF;int sub=KIND(i)==2;
+ add_stack(self,other,stack,&row,0);set_size(self,other,&row,FILL,1,PX,ROW_H);
+ add_label(self,other,&row,g_hub->row[i].label,sub?TITLE_X:30,sub?230-TITLE_X:200,usable(i)?0x8427018:0x8457098); /* white or gray */
+ RV*vb[1]={&row};create(self,other,&box,0x8406138,1,vb);
+ set_size(self,other,&box,PX,240,AUTO,1);set_margin(self,other,&box,0,7,0,0);set_direction(other,&box,1);
+ RV res=UNDEF,text=UNDEF,prev=UNDEF,next=UNDEF,can=UNDEF,u[4]={UNDEF,UNDEF,UNDEF,UNDEF};
+ mkstr(&none,"");mkfun(&text,(void*)row_cb[i][0],self);mkfun(&prev,(void*)row_cb[i][1],self);mkfun(&next,(void*)row_cb[i][2],self);mkfun(&can,(void*)row_cb[i][3],self);
+ RV*v[10]={&box,&none,&prev,&next,&text,&can, /* stack, caption, left, right, text, can it be used */ &u[0],&u[1],&u[2],&u[3]};
+ FLAT=4;((Script)AT(0x25be390))(self,other,&res,10,v);FLAT=0;
+}
+static void draw_group(void*self,void*other,int t){for(int i=t+1;i<g_hub->count&&KIND(i)==2;i++)draw_row(self,other,&g_group[t],i);}
+/* checkbox and name of a mod, with its settings below */
+static void draw_title(void*self,void*other,RV*stack,int i){
+ RV row=UNDEF,box=UNDEF,res=UNDEF,none=UNDEF,flip=UNDEF,on=UNDEF;
+ add_stack(self,other,stack,&row,0);set_size(self,other,&row,FILL,1,PX,ROW_H);set_margin(self,other,&row,0,i?16:4,0,0);
+ RV*vb[1]={&row};create(self,other,&box,0x8406138,1,vb);set_size(self,other,&box,PX,TITLE_X-30,AUTO,1);set_margin(self,other,&box,30,5,0,0);set_direction(other,&box,1);
+ mkstr(&none,"");mkfun(&flip,(void*)row_cb[i][5],self);mkfun(&on,(void*)row_cb[i][4],self);
+ RV*v[4]={&box,&none,&flip,&on};FLAT=2;((Script)AT(0x25afbe0))(self,other,&res,4,v);FLAT=0;
+ add_label(self,other,&row,g_hub->row[i].label,0,300,0x8430918);
+ g_group[i]=(RV)UNDEF;add_stack(self,other,stack,&g_group[i],1);draw_group(self,other,i);
+}
+#ifdef PROBE
+static void*g_win;
+#endif
 static RV* cb_content(void*self,void*other,RV*r,int n,RV**a){
  ret_undef(r);if(n<1)return r;
- for(int i=0;i<g_hub->count;i++)draw_row(self,other,a[0],i);
+#ifdef PROBE
+ g_win=self;
+#endif
+ for(int i=0;i<g_hub->count;i++){if(KIND(i)==1)draw_title(self,other,a[0],i);else if(title_of(i)<0)draw_row(self,other,a[0],i);}
  return r;
 }
 static RV* cb_open(void*self,void*other,RV*r,int n,RV**a){
@@ -161,22 +202,22 @@ static RV* h_button(void*self,void*other,RV*res,int argc,RV**argv){
 }
 static u8*g_page;static int g_used;
 static void put_jmp(u8*at,void*to){at[0]=0xff;at[1]=0x25;*(u32*)(at+2)=0;*(void**)(at+6)=to;}
-static void* hook(u32 rva,void*to){ /* every target starts with a 5-byte position-independent mov */
+static void* hook(u32 rva,void*to,int n){ /* n: length of the whole instructions at the start that cover 5 bytes; they must not use their own address */
  u8*t=B+rva,*tr=g_page+g_used,*st=tr+32;g_used+=64;u32 old;
- memcpy(tr,t,5);put_jmp(tr+5,t+5);put_jmp(st,to);
+ memcpy(tr,t,n);put_jmp(tr+n,t+n);put_jmp(st,to);
  VirtualProtect(t,5,0x40,&old);t[0]=0xe9;*(int*)(t+1)=(int)(st-(t+5));VirtualProtect(t,5,old,&old);
  FlushInstructionCache(GetCurrentProcess(),t,5);return tr;
 }
 static int same(u32 rva,const u8*p,int n){for(int i=0;i<n;i++)if(B[rva+i]!=p[i])return 0;return 1;}
 static int mod_start(void*self); /* the mod's own part: check, load settings, hook; returns 0 if it cannot run */
-static void add_row(const Row*r){
- if(g_hub->count==0)o_button=hook(0x381ab50,h_button); /* first mod loaded: owns the button and window */
- g_hub->row[g_hub->count++]=*r;
+static void add_row(const Row*r,int kind){
+ if(g_hub->count==0){o_px=hook(PX,h_px,5);o_button=hook(0x381ab50,h_button,5);} /* first mod loaded: owns the button and window */
+ KIND(g_hub->count)=(u8)kind;g_hub->row[g_hub->count++]=*r;
 }
 static int supported(void){
  u32 pe=*(u32*)(B+60);if(*(u32*)(B+pe+8)!=0x6ae1d124u||*(u32*)(B+pe+24+56)!=0x9167000u)return 0;
- static const u8 m[]={0x48,0x89,0x5c,0x24,8,0x4c,0x89,0x44},c[]={0xe8};
- return same(0x388bb80,c,1)&&(g_hub->count||same(0x381ab50,m,8)); /* already changed when another mod came first */
+ static const u8 m[]={0x48,0x89,0x5c,0x24,8,0x4c,0x89,0x44},c[]={0xe8},w[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74};
+ return same(0x388bb80,c,1)&&(g_hub->count||(same(0x381ab50,m,8)&&same(PX,w,8))); /* already changed when another mod came first */
 }
 static void init(void*self){
  char p[600];u32 n=GetModuleFileNameA(self,p,500);while(n&&p[n-1]!='\\')n--;p[n]=0;

@@ -19,9 +19,9 @@ static const Level LV[]={
 };
 #define NLV 6
 #define EASY 2
-#define NORMAL 3 /* the game's own rules: choosing it turns the mod off */
+#define NORMAL 3 /* the game's own rules */
 static int g_on=1,g_lv=EASY;          /* active */
-static int e_lv;                    /* being edited in the window */
+static int e_lv,e_on;                    /* being edited in the window */
 static void load_cfg(void){g_on=GetPrivateProfileIntA("mod","enabled",1,g_ini)!=0;
  /* 1.0 stored "level" without Peaceful, so its numbers are one lower */
  g_lv=(int)GetPrivateProfileIntA("mod","difficulty",(int)GetPrivateProfileIntA("mod","level",EASY-1,g_ini)+1,g_ini);if(g_lv<0||g_lv>=NLV)g_lv=EASY;}
@@ -31,17 +31,21 @@ static void save_cfg(void){char b[2]={(char)('0'+g_lv),0};
 
 static const char* row_text(void){return LV[e_lv].name;}
 static void row_step(int d){e_lv=(e_lv+NLV+d)%NLV;}
-static void row_begin(void){e_lv=g_on?g_lv:NORMAL;}
-static void row_save(void){g_on=e_lv!=NORMAL;g_lv=e_lv;save_cfg();}
-static const Row ROW={"Overpopulation Difficulty",row_text,row_step,row_begin,row_save};
+static void row_begin(void){e_lv=g_lv;}
+static void row_save(void){g_lv=e_lv;save_cfg();}
+static const char* on_text(void){return e_on?"On":"Off";}
+static void on_step(int d){e_on=!e_on;}
+static void on_begin(void){e_on=g_on;}
+static void on_save(void){g_on=e_on;} /* written to the file together with the difficulty */
+static const Row TITLE={"Overpopulation",on_text,on_step,on_begin,on_save},ROW={"Difficulty",row_text,row_step,row_begin,row_save};
 
 static Script o_factor,o_threshold;
 static RV* h_threshold(void*self,void*other,RV*res,int argc,RV**argv){
- if(!g_on)return o_threshold(self,other,res,argc,argv);
+ if(!g_on||g_lv==NORMAL)return o_threshold(self,other,res,argc,argv);
  return ret_num(res,LV[g_lv].n?LV[g_lv].thr[0]:1000000.0,0);
 }
 static RV* h_factor(void*self,void*other,RV*res,int argc,RV**argv){
- if(!g_on)return o_factor(self,other,res,argc,argv);
+ if(!g_on||g_lv==NORMAL)return o_factor(self,other,res,argc,argv);
  RV p=UNDEF;((Script)AT(0x45269c0))(self,other,&p,0,NULL);
  double pop=p.kind==0||p.kind==13?p.d:p.kind==7?(double)(int)p.i:p.kind==10?(double)p.i:0,out=0;
  const Level*l=&LV[g_lv];for(int i=0;i<l->n;i++)if(pop>l->thr[i])out=l->pen[i];
@@ -50,6 +54,6 @@ static RV* h_factor(void*self,void*other,RV*res,int argc,RV**argv){
 static int mod_start(void*self){
  static const u8 m1[]={0x48,0x89,0x5c,0x24,8,0x4c,0x89,0x44},m2[]={0x48,0x89,0x5c,0x24,8,0x48,0x89,0x74};
  if(!same(0x4526270,m1,8)||!same(0x45268d0,m2,8))return 0;
- load_cfg();o_threshold=hook(0x45268d0,h_threshold);o_factor=hook(0x4526270,h_factor);add_row(&ROW);
+ load_cfg();o_threshold=hook(0x45268d0,h_threshold,5);o_factor=hook(0x4526270,h_factor,5);add_row(&TITLE,1);add_row(&ROW,2);
  logs(g_on?"loaded, mod is ON":"loaded, mod is OFF");return 1;
 }

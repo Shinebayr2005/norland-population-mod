@@ -1,4 +1,4 @@
-POPULATION MOD 1.3 for Norland   (unofficial, singleplayer)
+POPULATION MOD 1.4 for Norland   (unofficial, singleplayer)
 Game version: 0.6157.10308.0 only
 
 INSTALL IN 3 STEPS
@@ -16,7 +16,8 @@ INSTALL WITH VORTEX
 Already copied version.dll by hand? Delete that copy first.
 
 USE
-Main menu > Mod > set "Overpopulation Difficulty" with the arrows, press Save.
+Main menu > Mod > under "Overpopulation" set "Difficulty" with the arrows,
+press Save. The checkbox before the title turns the mod on and off.
 Then load a save or start a new game.
 The game recalculates overpopulation mood once per game day.
 
@@ -27,7 +28,8 @@ The game recalculates overpopulation mood once per game day.
   Hard       over 100: -5   125: -10  150: -16   175: -23   200: -30
   Very hard  over  75: -8   100: -16  125: -25   150: -35   175: -45
 
-TURN OFF     Choose "Normal" and press Save.
+TURN OFF     Clear the checkbox before "Overpopulation" and press Save.
+             Its setting turns gray and the game uses its own rules.
 UNINSTALL    Delete version.dll, population_mod.ini and population_mod.log.
              With Vortex: remove the mod there, then delete the other two files.
 
@@ -53,10 +55,11 @@ VORTEX-ООР СУУЛГАХ
 3. Өөрөө идэвхжихгүй бол Install, Enable, дараа нь Deploy Mods дарна.
 Өмнө нь version.dll-ийг гараар хуулсан бол эхлээд түүнийг устгана.
 
-Ашиглах:  Main menu > Mod > "Overpopulation Difficulty"-г сумаар сонгоод Save.
+Ашиглах:  Main menu > Mod > "Overpopulation" доорх "Difficulty"-г сумаар сонгоод Save.
           Дараа нь хадгалсан эсвэл шинэ тоглоомоо эхлүүлнэ.
           Сэтгэл санааны нөлөө тоглоомын өдөрт нэг удаа шинэчлэгдэнэ.
-Унтраах:  "Normal"-ийг сонгоод Save.
+Унтраах:  "Overpopulation"-ы өмнөх чагтыг авч Save. Тохиргоо нь саарал болж,
+          тоглоом өөрийн дүрмээр явна.
 Устгах:   version.dll, population_mod.ini, population_mod.log гурвыг устгана.
           Vortex-оор суулгасан бол mod-оо Vortex дотроос устгаад, нөгөө хоёр файлыг устгана.
 Тоглоом шинэчлэгдвэл mod өөрөө идэвхгүй болж магадгүй. Тоглоом хэвийн ажиллана.

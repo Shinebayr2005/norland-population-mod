@@ -1,8 +1,10 @@
 # Norland Population Mod
 
-Unofficial mod for [Norland](https://store.steampowered.com/app/1857090/). It adds a **Mod** button to the main menu, where you choose how strong the overpopulation penalty is, from none to much harsher than the normal game.
+Unofficial mod for [Norland](https://store.steampowered.com/app/1857090/). It adds a **Mod** button to the main menu, where you choose how strong the overpopulation penalty is, from none to much harsher than the normal game. A checkbox turns the mod on and off.
 
 ![The Mod window in the main menu](images/mod-window.jpg)
+
+The picture shows it together with the [Family Mod](https://github.com/Shinebayr2005/norland-family-mod). Each works without the other.
 
 Works only with game version **0.6157.10308.0** (Steam). On any other version it stays inactive.
 
@@ -31,7 +33,7 @@ The result is `dist/version.dll`.
 
 ## Adding another mod to the same window
 
-Mods that include `common.h` share one Mod button and window, and each adds one line. Every mod needs its own DLL name, because two files with the same name cannot be in the game folder. Do not change `Hub` or `Row` in `common.h` without also raising the number in `HUB_NAME`.
+Mods that include `common.h` share one Mod button and window. Each adds a title with a checkbox and its settings below it: `add_row(&TITLE,1)`, then `add_row(&SETTING,2)`. Every mod needs its own DLL name, because two files with the same name cannot be in the game folder. There is room for 8 lines in all. Do not change `Hub` or `Row` in `common.h` without also raising the number in `HUB_NAME`.
 
 ## After a game update
 
