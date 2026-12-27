@@ -18,6 +18,7 @@ Already copied version.dll by hand? Delete that copy first.
 USE
 Main menu > Mod > under "Overpopulation" set "Difficulty" with the arrows,
 press Save. The checkbox before the title turns the mod on and off.
+Hold the mouse over a line to read what it does.
 Then load a save or start a new game.
 The game recalculates overpopulation mood once per game day.
 
@@ -56,6 +57,7 @@ VORTEX-ООР СУУЛГАХ
 Өмнө нь version.dll-ийг гараар хуулсан бол эхлээд түүнийг устгана.
 
 Ашиглах:  Main menu > Mod > "Overpopulation" доорх "Difficulty"-г сумаар сонгоод Save.
+          Мөр дээр хулганаа тогтооход тайлбар нь гарна (англиар).
           Дараа нь хадгалсан эсвэл шинэ тоглоомоо эхлүүлнэ.
           Сэтгэл санааны нөлөө тоглоомын өдөрт нэг удаа шинэчлэгдэнэ.
 Унтраах:  "Overpopulation"-ы өмнөх чагтыг авч Save. Тохиргоо нь саарал болж,

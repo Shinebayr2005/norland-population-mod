@@ -38,6 +38,9 @@ static void on_step(int d){e_on=!e_on;}
 static void on_begin(void){e_on=g_on;}
 static void on_save(void){g_on=e_on;} /* written to the file together with the difficulty */
 static const Row TITLE={"Overpopulation",on_text,on_step,on_begin,on_save},ROW={"Difficulty",row_text,row_step,row_begin,row_save};
+/* shown when the pointer rests on the row: what it does, what each value means, what is different from the game */
+static const char TITLE_HINT[]="Population Mod\nIn a crowded town everybody's mood drops. This mod lets you choose how strongly.\n\nOn: the Difficulty below is used.\nOff: the game's own rules.\n\nNothing else in the game is changed.",
+ ROW_HINT[]="Difficulty\nHow many residents a town can hold before mood drops, and by how much.\n\nPeaceful: never drops.\nVery easy: -2 over 200 residents, down to -10 over 400.\nEasy: -3 over 150, down to -20 over 350.\nNormal: -5 over 125, down to -25 over 225. Same as the game without the mod.\nHard: -5 over 100, down to -30 over 200.\nVery hard: -8 over 75, down to -45 over 175.\n\nThe game updates this mood once a day.";
 
 static Script o_factor,o_threshold;
 static RV* h_threshold(void*self,void*other,RV*res,int argc,RV**argv){
@@ -54,6 +57,6 @@ static RV* h_factor(void*self,void*other,RV*res,int argc,RV**argv){
 static int mod_start(void*self){
  static const u8 m1[]={0x48,0x89,0x5c,0x24,8,0x4c,0x89,0x44},m2[]={0x48,0x89,0x5c,0x24,8,0x48,0x89,0x74};
  if(!same(0x4526270,m1,8)||!same(0x45268d0,m2,8))return 0;
- load_cfg();o_threshold=hook(0x45268d0,h_threshold,5);o_factor=hook(0x4526270,h_factor,5);add_row(&TITLE,1);add_row(&ROW,2);
+ load_cfg();o_threshold=hook(0x45268d0,h_threshold,5);o_factor=hook(0x4526270,h_factor,5);add_row(&TITLE,1,TITLE_HINT);add_row(&ROW,2,ROW_HINT);
  logs(g_on?"loaded, mod is ON":"loaded, mod is OFF");return 1;
 }

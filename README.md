@@ -33,7 +33,7 @@ The result is `dist/version.dll`.
 
 ## Adding another mod to the same window
 
-Mods that include `common.h` share one Mod button and window. Each adds a title with a checkbox and its settings below it: `add_row(&TITLE,1)`, then `add_row(&SETTING,2)`. Every mod needs its own DLL name, because two files with the same name cannot be in the game folder. There is room for 8 lines in all. Do not change `Hub` or `Row` in `common.h` without also raising the number in `HUB_NAME`.
+Mods that include `common.h` share one Mod button and window. Each adds a title with a checkbox and its settings below it: `add_row(&TITLE,1,hint)`, then `add_row(&SETTING,2,hint)`. The hint is the text shown when the mouse is held over the line; its first line is the title. Every mod needs its own DLL name, because two files with the same name cannot be in the game folder. There is room for 8 lines in all. Do not change `Hub` or `Row` in `common.h` without also raising the number in `HUB_NAME`.
 
 ## After a game update
 
